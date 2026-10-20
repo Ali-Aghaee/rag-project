@@ -1,0 +1,7 @@
+Answer the question using only the passages below. Reply with the shortest possible answer: an entity name, a date, a place, a number, or exactly "yes" or "no" for yes/no questions. Do not explain and do not write a full sentence.
+
+Passages:
+{context}
+
+Question: {question}
+Answer:
