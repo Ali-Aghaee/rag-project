@@ -55,6 +55,7 @@ def main():
     
 
     prompts, retrieved = [], []
+    n_trunc = 0
     for q in qs:
         if a.system == "closed_book":
             ids, ret = [], []
@@ -63,13 +64,16 @@ def main():
         else:
             ret = index.dense_search(q["question"], max(10, k))
             ids = ret[:k]
+        if a.system != "closed_book":
+            tot = sum(llm.count_tokens(f'[{by_id[i]["title"]}] {by_id[i]["text"]}') for i in ids)
+            n_trunc += tot > budget
         ctx = build_context([by_id[i] for i in ids], llm, budget)
         if a.system == "closed_book":
             prompts.append(template.format(question=q["question"]))
         else:
             prompts.append(template.format(context=ctx, question=q["question"]))
         retrieved.append(list(ret))
-
+    print("contexts truncated:", n_trunc, "/", len(qs))
     answers = llm.generate(prompts, max_tokens=cfg.get("max_new_tokens", 32))
     with open(f"{out_dir}/predictions.jsonl", "w", encoding="utf-8") as f:
         for q, ans, ret in zip(qs, answers, retrieved):
