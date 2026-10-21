@@ -32,6 +32,8 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--limit", type=int, default=None, help="debug on first N questions (do NOT submit)")
     a = ap.parse_args()
+    if a.limit and not a.out:
+        a.out = f"runs/debug/{a.system}"
     if a.system == "oracle" and a.split != "dev":
         sys.exit("oracle only runs on dev")
     cfg = yaml.safe_load(open(a.config))
