@@ -43,13 +43,13 @@ def main():
     qs = read_jsonl(f"{a.pack}/questions_{a.split}.jsonl")[: a.limit]
     labels = {l["qid"]: l for l in read_jsonl(f"{a.pack}/labels_dev.jsonl")} if a.split == "dev" else {}
 
-
+    k, budget = cfg["retrieval"]["k"], cfg["max_context_tokens"]
     index = build_or_load(corpus, cfg["embedder"], cfg["emb_cache"]) if a.system == "dense" else None
     llm = LLM(cfg["llm"]["name"], cfg["llm"].get("backend", "vllm"), cfg.get("max_model_len", 8192),
               cfg["llm"].get("quantization", "awq"), cfg["llm"].get("tp", 1))
     prompt_file = "prompts/closed_book.txt" if a.system == "closed_book" else "prompts/strict.txt"
     template = open(prompt_file, encoding="utf-8").read()
-    k, budget = cfg["retrieval"]["k"], cfg["max_context_tokens"]
+    
     
 
     prompts, retrieved = [], []
