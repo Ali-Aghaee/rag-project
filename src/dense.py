@@ -39,18 +39,18 @@ class DenseIndex:
     def dense_search(self, query, k, exclude_ids=frozenset()):
         return self.search_vec(self.embed_query(query), k, exclude_ids)
 
-    def build_or_load(corpus, model_name="BAAI/bge-small-en-v1.5", cache="emb_bge_small.npy", batch_size=64): 
-        device = "cuda:1" if torch.cuda.device_count() > 1 else "cpu"   # keep GPU 0 free for vLLM
-        model = SentenceTransformer(model_name, device=device)
-        model.max_seq_length = 512
-        doc_ids = [p["doc_id"] for p in corpus]
-        if os.path.exists(cache):
-            emb = np.load(cache)
-            assert emb.shape == (len(corpus), model.get_sentence_embedding_dimension()), \
-                f"stale cache {cache}: delete it and rerun"
-        else:
-            texts = [f'{p["title"]}. {p["text"]}' for p in corpus]
-            emb = model.encode(texts, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=True)
-            np.save(cache, emb)
-        return DenseIndex(doc_ids, emb, model)
+def build_or_load(corpus, model_name="BAAI/bge-small-en-v1.5", cache="emb_bge_small.npy", batch_size=64): 
+    device = "cuda:1" if torch.cuda.device_count() > 1 else "cpu"   # keep GPU 0 free for vLLM
+    model = SentenceTransformer(model_name, device=device)
+    model.max_seq_length = 512
+    doc_ids = [p["doc_id"] for p in corpus]
+    if os.path.exists(cache):
+        emb = np.load(cache)
+        assert emb.shape == (len(corpus), model.get_sentence_embedding_dimension()), \
+            f"stale cache {cache}: delete it and rerun"
+    else:
+        texts = [f'{p["title"]}. {p["text"]}' for p in corpus]
+        emb = model.encode(texts, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=True)
+        np.save(cache, emb)
+    return DenseIndex(doc_ids, emb, model)
 
