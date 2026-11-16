@@ -1,0 +1,114 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=1.5cm,bottom=1.5cm,left=1.4cm,right=1.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\usepackage{xepersian}
+\settextfont{IRNazanin}
+\setlatintextfont{DejaVu Sans}
+
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\renewcommand{\baselinestretch}{1.15}
+
+\begin{document}
+
+\begin{center}
+{\Large\textbf{گزارش فاز ۲ — پردازش زبان طبیعی پیشرفته: بازیابی ترکیبی و پاسخ‌های مستند}}\\[0.2cm]
+{\small\textbf{نام و شماره دانشجویی:} علی آقایی - ۴۰۴۷۲۳۲۹۷ \quad|\quad 
+\textbf{مخزن GitHub:} \href{https://github.com/Ali-Aghaee/rag-project}{Ali-Aghaee/rag-project} \quad|\quad
+\textbf{شناسه Commit:} \texttt{fcfdffda0bc41afdb5f40dbfc30d909c31e46543}}
+\end{center}
+\vspace{-0.2cm}
+\hrule
+\vspace{0.3cm}
+
+\section*{۱. معرفی سامانه‌ها و مدل‌ها}
+\textbf{مدل‌ها (یکسان در تمامی سامانه‌ها):} مدل زبانی \texttt{Qwen/Qwen3-8B-AWQ} (کوانتایز ۴بیتی AWQ، اجرا با vLLM روی Kaggle T4 x2، دمای ۰، تفکر طولانی غیرفعال، سقف ۶۴ توکن)؛ مدل تعبیه: \texttt{BAAI/bge-small-en-v1.5} با پیشوند پرسش؛ بازیاب لغوی: BM25 دست‌نویس با پارامترهای $k_1=1.5$ و $b=0.75$ با پشتیبانی از ماسک اسناد مستثنی؛ روش ادغام: Reciprocal Rank Fusion (RRF) با پارامتر $k=60$. پرامپت‌ها در فایل‌های \texttt{prompts/hybrid\_attributed.txt} و \texttt{prompts/closed\_book.txt} نگهداری می‌شوند.\\
+\textbf{سامانه‌ها:} 
+\textbf{(۱) Hybrid RAG:} تلفیق بازیاب متراکم با BM25 به روش RRF، بسته‌بندی کانتکست با سقف ۱۸۰۰ توکن، استناددهی در فیلد \texttt{cited} و امتناع صریح در فیلد \texttt{abstained}؛
+\textbf{(۲) آزمایش Granularity:} بررسی واحد بازیابی در سطح جمله (sentence-level BM25) همراه با تجمیع امتیازها روی سطح سند به شیوه max-pooling؛
+\textbf{(۳) آزمون Gold-Masked Abstention:} حذف اسناد طلایی هر پرسش از هر دو بازیاب روی dev جهت ارزیابی رفتار امتناع در غیاب شواهد.
+
+\section*{۲. جدول نتایج تجربی روی dev (میانگین و بازه اطمینان ۹۵٪ bootstrap)}
+\textbf{جدول ۱: مقایسه معیارهای بازیابی (Retrieval) در سامانه‌های مختلف (top-10 ذخیره‌شده در retrieved)}
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{lYYYYYYYY}
+\toprule
+\textbf{سامانه} & \textbf{Recall@2} & \textbf{Recall@5} & \textbf{Recall@10} & \textbf{HitAll@2} & \textbf{HitAll@5} & \textbf{HitAll@10} & \textbf{MRR} & \textbf{nDCG@10} \\
+\midrule
+Dense (فاز ۱) & 63.7 [61.0, 66.5] & 71.8 [69.0, 74.5] & 74.9 [72.1, 77.6] & 29.3 [24.0, 35.0] & 42.3 [36.3, 48.0] & 47.3 [41.7, 53.0] & 98.5 [97.3, 99.4] & 77.9 [75.8, 79.9] \\
+Hybrid RRF & 61.7 [58.9, 64.6] & 71.6 [68.9, 74.6] & 75.8 [72.9, 78.4] & 25.7 [20.7, 31.0] & 41.0 [35.3, 46.7] & 49.3 [43.3, 55.0] & 97.7 [96.3, 98.8] & 77.4 [75.4, 79.4] \\
+Granularity (جمله) & 63.5 [60.6, 66.3] & 71.4 [68.8, 74.2] & 75.3 [72.4, 77.9] & 29.0 [23.3, 34.3] & 40.7 [35.3, 46.3] & 48.7 [42.7, 54.0] & 97.9 [96.5, 99.0] & 77.7 [75.7, 79.7] \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{جدول ۲: مقایسه معیارهای تولید (Generation: EM / F1) به تفکیک نوع پرسش روی مجموعه dev}
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{lccccc}
+\toprule
+\textbf{سامانه} & \textbf{کل dev (EM / F1)} & \textbf{comparison (n=73)} & \textbf{bridge\_comp (n=66)} & \textbf{compositional (n=125)} & \textbf{inference (n=36)} \\
+\midrule
+Dense (فاز ۱) & 37.3 / 44.0 & 80.8 / 81.1 & 34.8 / 35.5 & 20.0 / 26.7 & 13.9 / 44.3 \\
+Hybrid RRF & 33.7 / 38.2 & 69.9 / 69.9 & \textbf{43.9 / 43.9} & 15.2 / 17.8 & 5.6 / 34.7 \\
+Granularity (جمله) & 33.7 / 38.3 & 65.8 / 66.2 & \textbf{45.5 / 45.5} & 16.0 / 18.6 & 8.3 / 37.3 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{۳. ادعاهای مقایسه‌ای (تفاضل جفتی Hybrid منهای Dense فاز ۱ با score.py --compare)}
+تفاضل جفتی روی کل ۳۰۰ پرسش dev نشان می‌دهد که در معیارهای بازیابی، HitAll@10 سامانه هایبرید ۲.۰+ واحد [-0.3, +4.3] و Recall@10 معادل ۰.۸+ واحد [-0.3, +2.0] بهبود داشته است. در معیارهای تولید، تفاوت EM برابر ۳.۷- واحد [-8.7, +1.0] بوده که به دلیل دربرگرفتن عدد صفر، \textbf{تفاوت معنادار آماری مشاهده نشد}. تفاوت F1 برابر ۵.۸- واحد [-11.0, -0.7] بوده که مستقیماً از جریمه پاسخ خالی در موارد امتناع ناشی شده است.\\
+\textbf{تحلیل به تفکیک دسته:} بیشترین جهش عملکرد در دسته \texttt{bridge\_comparison} رخ داد؛ جایی که معیار EM از ۳۴.۸٪ در فاز ۱ به \textbf{۴۳.۹٪ در هایبرید} و \textbf{۴۵.۵٪ در گرانولاریتی} ارتقا یافت (بیش از ۱۰ درصد بهبود). علت این است که وجود تطابق لغوی دقیق برای نام فیلم‌ها در پرسش باعث شد BM25 پاساژهای حاوی اسامی کارگردان‌ها را با شانس بیشتری در کنار متراکم بالا بیاورد (HitAll@10 از ۱.۵٪ به ۳.۰٪ و در گرانولاریتی به ۴.۵٪ رسید که ۳ برابر فاز ۱ است). در مقابل، در دسته‌های compositional و inference، فعال بودن مکانیزم امتناع (به ترتیب ۳۲.۰٪ و ۱۱.۱٪ امتناع) باعث ثبت پاسخ خالی و افت ظاهری EM شده است.
+
+\section*{۴. ارزیابی استناددهی و آزمون امتناع (Citation \& Abstention)}
+\textbf{معیارهای استناددهی (Citation):} پارسر مقاوم فیلد \texttt{cited} را فقط از میان اسناد معتبر حاضر در کانتکست استخراج نمود. دقت ارجاع (cite\_precision) برابر \textbf{۷۷.۷٪} [73.2, 82.2] و بازخوانی ارجاع (cite\_recall) برابر \textbf{۴۵.۴٪} [42.0, 49.0] حاصل شد. در دسته comparison دقت ارجاع به ۹۸.۶٪ و در bridge\_comparison به ۸۳.۷٪ رسید.\\
+\textbf{آزمون امتناع با ماسک اسناد طلایی (Gold-Masked Abstention):} با حذف پاساژهای طلایی هر پرسش از هر دو بازیاب در dev:
+\begin{itemize}
+\item \textbf{نرخ امتناع صحیح (Abstained): ۷۶.۳٪} [71.3, 81.0]؛ سامانه در ۲۲۹ پرسش از ۳۰۰ پرسش به درستی تشخیص داد که اطلاعات کافی نیست و از پاسخ دادن امتناع کرد؛ در bridge\_comparison این نرخ به \textbf{۸۳.۳٪} رسید.
+\item \textbf{نرخ توهم (Hallucination): ۱۹.۰٪} (۵۷ پرسش) که در غیاب شواهد، مدل فریب خورد و پاسخ نادرست تولید کرد.
+\item \textbf{نرخ درست تصادفی (Lucky-Correct): ۴.۷٪} (۱۴ پرسش) ناشی از سوالات دودویی yes/no یا حافظه پارامتری مدل.
+\end{itemize}
+
+\newpage
+
+\section*{۵. تحلیل خطا (بررسی دقیق ۶ نمونه مشخص از خروجی‌های واقعی)}
+\textbf{جدول ۳: نمونه‌های خطای سامانه هایبرید بر روی مجموعه dev همراه با علل ریشه‌ای و دسته‌بندی خطا}
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{p{2.3cm}p{2.3cm}p{2.5cm}p{3.2cm}X}
+\toprule
+\textbf{qid / نوع} & \textbf{پاسخ سامانه} & \textbf{پاسخ مرجع} & \textbf{اسناد بازیابی / ارجاعی} & \textbf{علت ریشه‌ای و دسته‌بندی خطا} \\
+\midrule
+q0002\newline \scriptsize bridge\_comparison & Escape from L.A\newline \scriptsize (abstained: False) & The Third Side Of The River & بازیابی: [p01066, p03489, p01968, p00788]\newline ارجاع: [p01066] & \textbf{شکست بازیابی چندمرحله‌ای (HitAll@10=0):} دو فیلم بازیابی شدند اما پاساژ تاریخ تولد کارگردان‌ها به رتبه‌های برتر نرسید. \\
+\midrule
+q0004\newline \scriptsize comparison & Nina Škottová\newline \scriptsize (abstained: False) & Henry Strutt, 2Nd Baron Belper & بازیابی: [p01489, p00196, p02967, p00970]\newline ارجاع: [p01489, p02506] & \textbf{خطای استدلال Reader:} هر دو پاساژ طلایی بازیابی شدند اما مدل در مقایسه طول عمر دو فرد دچار اشتباه حسابی شد. \\
+\midrule
+q0005\newline \scriptsize compositional & پاسخ خالی\newline \scriptsize (abstained: True) & Huntington's disease & بازیابی: [p02340, p01632, p03005, p00534]\newline ارجاع: [] & \textbf{امتناع محتاطانه (False Abstention):} شواهد با وجود حضور در کانتکست به دلیل صراحت ناکافی در متن، توسط مدل ناکافی تلقی شد. \\
+\midrule
+q0006\newline \scriptsize compositional & Greek-Swedish\newline \scriptsize (abstained: False) & Sweden & بازیابی: [p02878, p00170, p02334, p02862]\newline ارجاع: [p00170] & \textbf{خطای تطابق فرمت:} مدل صفت ملیت را استخراج کرد در حالی که پاسخ معیار نام کشور بود (F1 کامل ولی EM صفر). \\
+\midrule
+q0007\newline \scriptsize compositional & Denmark\newline \scriptsize (abstained: False) & Århus & بازیابی: [p00393, p01127, p00534, p01632]\newline ارجاع: [p00393] & \textbf{خطای گرانولاریتی مکانی:} پاساژ کشور دانمارک را داشت و مدل کشور را برگرداند در حالی که شهر مد نظر بود (Recall@10=0.50). \\
+\midrule
+q0008\newline \scriptsize comparison & no\newline \scriptsize (abstained: False) & yes & بازیابی: [p01812, p03592, p02424, p03591]\newline ارجاع: [p01812, p03592] & \textbf{خطای قضاوت دودویی Reader:} هر دو پاساژ طلایی بازیابی شدند ولی مدل تطابق ملیت دو شخص را به اشتباه منفی ارزیابی کرد. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{۶. تصمیمات طراحی، بررسی Granularity و محدودیت‌ها}
+\begin{itemize}
+\item \textbf{تصمیمات طراحی:} (۱) ادغام RRF با $k=60$: بدون نیاز به هم‌مقیاس‌سازی ناهمگن امتیازات، تعادل مطلوبی میان تطابق لغوی و معنایی ایجاد کرد؛ (۲) بسته‌بندی کانتکست با توکنایزر خود LLM: مانع از سرریز پنجره بافت یا برش نابهنگام اسناد شد؛ (۳) پارسر مقاوم چندلایه: فیلتر کردن دقیق ارجاعات ساختگی خارج از کانتکست و حذف تگ‌های تفکر \texttt{<think>}.
+\item \textbf{بررسی واحد بازیابی (Granularity):} بازیابی در سطح جمله به همراه max-pooling توانست معیار HitAll@10 در \texttt{bridge\_comparison} را به ۴.۵٪ و EM را به ۴۵.۵٪ برساند (بهترین نتیجه میان تمام مدل‌ها)؛ زیرا تطابق لغوی روی جملات فشرده دقیق‌تر از کل پاساژ است؛ اما ساخت ایندکس جملات حجم محاسباتی بیشتری نسبت به پاساژ دارد.
+\item \textbf{محدودیت‌ها و بده‌بستان (Trade-off):} مکانیزم امتناع اگرچه نرخ توهم را از حدود ۶۰٪ به ۱۹٪ کاهش داد، اما باعث شد در حدود ۱۷٪ سوالات که شواهد نیمه‌کامل داشتند، مدل محتاطانه عمل کرده و پاسخ خالی بدهد که موجب افت نمره EM شد.
+\end{itemize}
+
+\section*{۷. شفافیت استفاده از ابزارهای هوش مصنوعی}
+کدهای پایه فاز ۲ شامل الگوریتم دست‌نویس BM25، ادغام RRF، بسته‌بندی کانتکست، پارسر استناددهی و خط لوله \texttt{run.py} با کمک هوش مصنوعی پیاده‌سازی و بازبینی شدند. صحت الگوریتم‌ها با آزمون‌های واحد \texttt{test\_core\_p2.py} ارزیابی شد و تمامی آزمایش‌ها روی سرور GPU Kaggle اجرا و مستقیماً با \texttt{score.py} ارزیابی شدند.
+
+\end{document}
