@@ -61,8 +61,8 @@ PACK = "/kaggle/input/datasets/aminheari/anlp-course-pack/course_pack_v1"
 # (Copy score.py from course pack or starter kit)
 !python score.py runs/dev/hybrid/predictions.jsonl --pack {PACK} --split dev
 
-# Paired difference against Phase 1 dense baseline (if Phase 1 run is available)
-# !python score.py runs/dev/hybrid/predictions.jsonl --pack {PACK} --split dev --compare /path/to/phase1/runs/dev/dense/predictions.jsonl
+# Paired difference against Phase 1 dense baseline
+!python score.py runs/dev/hybrid/predictions.jsonl --pack {PACK} --split dev --compare phase1_dense_dev_predictions.jsonl
 
 # Score granularity experiment
 !python score.py runs/dev/granularity/predictions.jsonl --pack {PACK} --split dev
