@@ -1,5 +1,6 @@
-vllm==0.32.0
+vllm
 sentence-transformers
 pyyaml
 numpy
 pytest
+mlflow

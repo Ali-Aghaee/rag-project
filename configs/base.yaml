@@ -1,8 +1,22 @@
-llm: {name: Qwen/Qwen3-8B-AWQ, backend: vllm, quantization: awq, tp: 1}
+llm:
+  name: Qwen/Qwen3-8B-AWQ
+  backend: vllm
+  quantization: awq
+  tp: 1
 where: "Kaggle T4, vLLM, 4-bit AWQ"
 embedder: BAAI/bge-small-en-v1.5
 emb_cache: /kaggle/working/emb_bge_small.npy
-retrieval: {k: 5}
+bm25:
+  k1: 1.5
+  b: 0.75
+  remove_stopwords: true
+rrf:
+  rrf_k: 60
+  k_retrieved: 10
+  dense_k: 25
+  bm25_k: 25
+retrieval:
+  k: 5
 max_context_tokens: 1800
 max_model_len: 8192
-max_new_tokens: 32
+max_new_tokens: 64

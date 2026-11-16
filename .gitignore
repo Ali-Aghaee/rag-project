@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.npy
+*.db
+mlruns/
+.ipynb_checkpoints/
+course_pack_v1/
+*.zip
+*.pdf
+runs/

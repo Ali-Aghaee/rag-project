@@ -1,8 +1,4 @@
-Answer the question from your own knowledge. Reply with the shortest possible answer and nothing else: an entity name, a date, a place, a number, or exactly "yes" or "no" for yes/no questions. If unsure, give your best guess.
-Rules:
-- Start directly with the answer. Never explain and never write a sentence.
-- If the question asks you to choose between options it names ("Which film ...", "Who lived longer, A or B?"), answer with one of those named options, written as in the question.
-- Otherwise give the full name, place or title in its usual written form; do not add or drop words.
+Answer the question from your own knowledge. Reply with the shortest possible answer: an entity name, a date, a place, a number, or exactly "yes" or "no" for yes/no questions. Do not explain and do not write a full sentence. If unsure, give your best guess.
 
 Question: {question}
 Answer:

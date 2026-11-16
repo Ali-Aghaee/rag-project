@@ -1,0 +1,15 @@
+Answer the question using only the passages below.
+Each passage is labeled with its document ID in brackets, like [p01234].
+
+Rules:
+1. Provide the shortest possible answer: an entity name, a date, a place, a number, or exactly "yes" or "no" for yes/no questions. Do not explain or write full sentences.
+2. Cite the passage IDs that contain the supporting evidence on a line starting with "Citations:". For example: Citations: [p01234]
+3. If the passages do not contain enough information to answer the question, you must abstain by replying exactly:
+Answer: ABSTAIN
+Citations: []
+
+Passages:
+{context}
+
+Question: {question}
+Answer:
