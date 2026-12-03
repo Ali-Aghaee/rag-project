@@ -89,7 +89,3 @@ Full tables with 95% bootstrap CIs are in [`P2_report.md`](P2_report.md).
 - Abstention lowers EM on `compositional` and `inference` questions, where evidence is often only implicit.
 
 **Limitations:** single-step retrieval (no reranker or iterative retrieval); keyword-based abstention detection; one greedy run per system.
-
-## License
-
-MIT (see `LICENSE`). Built on [Qwen3](https://huggingface.co/Qwen/Qwen3-8B-AWQ), [BGE](https://huggingface.co/BAAI/bge-small-en-v1.5), and [vLLM](https://github.com/vllm-project/vllm).
