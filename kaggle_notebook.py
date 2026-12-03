@@ -74,6 +74,6 @@ PACK = "/kaggle/input/datasets/aminheari/anlp-course-pack/course_pack_v1"
 !python score.py runs/hidden/hybrid/predictions.jsonl --pack {PACK} --split hidden --validate-only
 
 # %% [code]
-# 8. Create final delivery archive P2_404723297.zip
-!cd /kaggle/working/project2 && zip -r /kaggle/working/P2_404723297.zip runs/
-print("P2_404723297.zip ready for download in /kaggle/working/")
+# 8. Create final delivery archive final
+!cd /kaggle/working/project2 && zip -r /kaggle/working/final.zip runs/
+print("final.zip ready for download in /kaggle/working/")
