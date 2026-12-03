@@ -42,7 +42,7 @@ P2_report.md   full experiment report (in Persian)
 
 ## Setup
 
-Requires Linux with an NVIDIA GPU (a 16 GB T4 is enough) and Python 3.10+.
+Requires NVIDIA GPU (a 16 GB T4 is enough) and Python 3.10+.
 
 ```bash
 git clone https://github.com/Ali-Aghaee/rag-project.git
