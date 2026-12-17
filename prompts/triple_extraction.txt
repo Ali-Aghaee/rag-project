@@ -1,0 +1,21 @@
+You are a precise information extraction system. Extract knowledge-graph triples from ONE passage.
+
+Passage ID: $doc_id
+Title: $title
+Passage:
+$text
+
+Allowed relations (use ONLY these exact relation names):
+$relations
+
+Return ONLY valid JSON in exactly this format:
+{"triples": [{"subject": "...", "relation": "...", "object": "..."}]}
+
+Extraction rules:
+- Each triple must have three non-empty string fields: subject, relation, object.
+- relation MUST be one of the allowed relations listed above.
+- subject and object MUST be exact surface-form spans copied from the passage.
+- Extract only facts explicitly stated in the passage; do not infer or add outside knowledge.
+- Extract facts that describe entities in the passage (e.g., films, people, songs, places), including relations between those entities.
+- If no fact can be extracted, return {"triples": []}.
+- Output JSON only, no explanation and no markdown.$retry_note
