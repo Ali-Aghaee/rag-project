@@ -1,0 +1,134 @@
+\documentclass[9pt,a4paper]{extarticle}
+\usepackage[margin=1.35cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array,colortbl,xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xepersian}
+\settextfont[Scale=0.90]{Tahoma}
+\setlatintextfont[Scale=0.86]{DejaVu Sans}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1.5pt}
+\linespread{1.12}
+\titlespacing*{\section}{0pt}{4pt}{2pt}
+\titleformat{\section}{\normalfont\bfseries\small}{\thesection.}{0.4em}{}
+\setlist[itemize]{leftmargin=1.1em,itemsep=0.5pt,topsep=1pt,parsep=0pt}
+\newcommand{\en}[1]{\lr{#1}}
+\renewcommand{\arraystretch}{1.12}
+\begin{document}
+\footnotesize
+\begin{center}
+{\small\bfseries گزارش فاز ۳ — پردازش زبان طبیعی پیشرفته: گراف دانش و GraphRAG}\\[2pt]
+{\scriptsize مخزن GitHub: \url{https://github.com/Ali-Aghaee/rag-project} \quad|\quad شناسه commit: \texttt{35d511aafca923a1d2e1d9931a0d8e07947b1a31} \quad|\quad علی آقایی — ۴۰۴۷۲۳۲۹۷}
+\end{center}
+\vspace{-4pt}
+
+\section{سامانه‌ها، مدل‌ها و سازوکارهای اصلی}
+\begin{itemize}
+\item \textbf{مدل‌ها (یکسان با فاز ۲):} \en{Qwen/Qwen3-8B-AWQ} (۴بیتی AWQ، vLLM روی Kaggle T4 x2، دمای ۰، \en{enable\_thinking=False})؛ تعبیه \en{BAAI/bge-small-en-v1.5}؛ BM25 دست‌نویس با $k_1=1.5$ و $b=0.75$؛ ادغام RRF با $k=60$.
+\item \textbf{سازوکار الف — استخراج سه‌گانه:} روی ۲۰۰ پاساژ \en{kg\_subset\_passages.txt}، خروجی JSON با قالب \en{\{"triples": [...]\}} درخواست شد. مجموعه روابط به \textbf{۳۸ رابطه کانونی} (از روابط \en{evidence\_triples} مجموعه dev و روابط پرکاربرد گراف نقره‌ای: \en{director, performer, date of birth, place of birth, father, country of citizenship, cause of death} و ...) محدود شد. هر آیتم از نظر سه فیلد رشته‌ای غیرخالی و مجاز بودن رابطه اعتبارسنجی و در صورت نامعتبر بودن تا ۲ بار تکرار شد. سپس \textbf{فیلتر استنادپذیری} اعمال شد: فقط سه‌گانه‌ای که \en{object} آن پس از نرمال‌سازی ساده (حروف کوچک، حذف علائم) به‌صورت زیررشته با مرز واژه در متن همان پاساژ وجود داشت، پذیرفته شد؛ \en{source\_doc\_id} ثبت شد.
+\item \textbf{سازوکار ب — GraphRAG با منشأ سند:} گراف از \en{silver\_kg.jsonl} ساخته شد (۱۹٬۹۴۰ ردیف؛ پس از حذف ۱ ردیف خالی، ۱۸۴ حلقه خودی و ۲۶۸ تکراری دقیق: \textbf{۱۹٬۴۸۷ سه‌گانه}، \textbf{۱۵٬۹۲۰ گره}).
+\begin{enumerate}[label=(\arabic*),leftmargin=1.3em,itemsep=0.3pt,topsep=1pt,parsep=0pt]
+\item \textbf{اتصال موجودیت:} نرمال‌سازی حروف کوچک/ASCII، حذف پرانتز و علائم، تطبیق n-گرمایی طولانی‌ترین و فیلتر گره‌های عمومی مثل \en{film} و \en{director}؛ ۲۹۹/۳۰۰ پرسش dev و ۳۰۰/۳۰۰ پرسش hidden حداقل یک گره متصل داشتند.
+\item \textbf{پیمایش $k$-گام:} BFS دوطرفه با سقف ۴۰ همسایه برای هر گره و ۲۰۰ سه‌گانه؛ گسترش گام بعد فقط از روابط موجودیت‌محور (مثل \en{director, performer, father, spouse}) برای جلوگیری از انفجار گره‌های تاریخ/ملیت/مکان. هر سه‌گانه \en{hop} و \en{source\_doc\_id} را حفظ کرد.
+\item \textbf{بازنمایی متنی و ادغام:} سه‌گانه‌ها به شکل \en{Subject — relation — Object [doc\_id]} بازنمایی و فهرست اسناد گراف با Dense و BM25 (هر یک top-25) به کمک RRF سه‌فهرستی ادغام شد (\en{k\_retrieved=20})؛ \en{retrieved} هر پرسش ۲۰ شناسه معتبر دارد.
+\item \textbf{بودجه بافت مشترک:} سقف ۱۸۰۰ توکن برای مجموع گزاره‌های گراف (حداکثر ۴۰ گزاره / ۶۰۰ توکن) و پاساژها با توکنایزر همان LLM؛ میانگین مصرف ۱۶۲۷ توکن (بیشینه ۱۷۸۲)، میانگین ۱۶٫۱ گزاره. پرامپت \en{prompts/graph\_attributed.txt} همان قواعد پاسخ کوتاه، استناد و امتناع فاز ۲ را دارد.
+\end{enumerate}
+\item \textbf{سامانه‌های اجراشده:} \en{graph} (۲گام، اصلی) و \en{graph\_k1} (آزمایش عمق ۱گام روی dev). خروجی hidden با \en{score.py --validate-only} معتبر شد (۳۰۰ ردیف، ۲۰ شناسه در هر ردیف، ۱۱ امتناع).
+\end{itemize}
+
+\section{نتایج تجربی روی dev (میانگین و بازه اطمینان ۹۵٪ bootstrap)}
+\begin{center}
+\scriptsize
+\textbf{جدول ۱ — ارزیابی استخراج سه‌گانه‌ها از ۲۰۰ پاساژ}\\[1pt]
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{0.45\textwidth}}
+\toprule
+شاخص & مقدار \\
+\midrule
+پاساژهای پردازش‌شده / تلاش‌های LLM / تلاش‌های خطای پارس & ۲۰۰ / ۲۲۵ / ۲۹ (۱۲٫۹٪) \\
+پاساژهای retryشده / وضعیت نهایی & ۱۵؛ ok=۱۸۹، parse\_failed=۸، invalid\_items\_only=۲، empty=۱ \\
+سه‌گانه پیش از فیلتر / حذف‌شده / پس از فیلتر (نرخ نگهداشت) & ۱۵۶۵ / ۱۳۱ (۸٫۴٪) / \textbf{۱۴۳۴} (۹۱٫۶٪) \\
+پاساژهای دارای حداقل یک سه‌گانه & ۱۸۹/۲۰۰ (۹۴٫۵٪) \\
+Strict Recall روی ۱۱۶ سه‌گانه شاهد dev با منشأ در زیرمجموعه (از ۷۳۸) & ۷۶/۱۱۶ = \textbf{۶۵٫۵٪} \\
+Entity-Pair Recall روی همان ۱۱۶ سه‌گانه & ۸۲/۱۱۶ = \textbf{۷۰٫۷٪} \\
+پوشش پاساژهای طلایی dev درون زیرمجموعه & ۱۳۶/۱۴۳ = \textbf{۹۵٫۱٪} \\
+دقت دستی روی نمونه تصادفی ۳۰ سه‌گانه (seed=42) & ۲۷/۳۰ = \textbf{۹۰٫۰٪} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{خروجی‌های نامعتبر و فیلتر:} ۲۹ تلاش با خطای پارس (عمدتاً بریده‌شدن JSON در سقف ۱۰۲۴ توکن؛ مثلاً \en{p00001} در تلاش سوم نیز وسط آرایه قطع شد) و در پاسخ‌های نهایی ۲۳۲ آیتم نامعتبر (عمدتاً رابطه خارج از فهرست ۳۸تایی، مثل \en{place of production} در \en{p00039}) رد شد. \textbf{نمونه حذف‌شده با فیلتر استنادپذیری:} \en{A Night in Venice (1953 film) — country of origin — Austria [p00039]}؛ متن پاساژ «Austrian» دارد نه «Austria»؛ پس از نرمال‌سازی، \en{austria} توکن مستقل نیست و حذف شد (سخت‌گیری مفید علیه ناسازگاری صوری/توهم، ولی ضعف در برابر اشتقاق صرفی).
+
+\begin{center}
+\scriptsize
+\textbf{جدول ۲ — مقایسه کلی سامانه‌ها روی dev (۳۰۰ پرسش)}\\[1pt]
+\begin{tabularx}{\textwidth}{l*{9}{>{\centering\arraybackslash}X}}
+\toprule
+سامانه & Recall@10 & HitAll@10 & MRR & nDCG@10 & EM & F1 & CiteP & CiteR & امتناع \\
+\midrule
+Phase 2 Hybrid & 75.8 & 49.3 & 97.7 & 77.4 & 33.7 & 38.2 & 77.7 & 45.4 & 17.7 \\
+GraphRAG ($k=1$) & 76.1 & 49.7 & 99.3 & 78.9 & 38.0 & 44.1 & 84.3 & 53.1 & 11.3 \\
+GraphRAG ($k=2$) & \textbf{94.8} & \textbf{86.7} & \textbf{99.1} & \textbf{90.6} & \textbf{54.0} & \textbf{60.8} & \textbf{92.3} & \textbf{64.9} & \textbf{4.3} \\
+\bottomrule
+\end{tabularx}\\[1pt]
+CI ۹۵٪ سامانه اصلی: HitAll@10 = 86.7 [83.0, 90.3]، EM = 54.0 [48.3, 59.0]، F1 = 60.8 [55.4, 65.2]، CiteP = 92.3 [89.1, 94.8]، CiteR = 64.9 [61.8, 68.2].
+\end{center}
+
+\begin{center}
+\scriptsize
+\textbf{جدول ۳ — تفکیک نوع پرسش: EM / F1 و HitAll@10 (سامانه اصلی در برابر Hybrid)}\\[1pt]
+\begin{tabularx}{\textwidth}{l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+نوع پرسش (n) & Hybrid EM / F1 & Graph $k=1$ EM / F1 & Graph $k=2$ EM / F1 & Graph HitAll@10 (Hybrid) \\
+\midrule
+comparison (73) & 69.9 / 69.9 & 78.1 / 78.5 & \textbf{78.1 / 78.7} & 100.0 (100.0) \\
+bridge\_comparison (66) & 43.9 / 43.9 & 53.0 / 53.0 & \textbf{63.6 / 63.6} & \textbf{68.2} (3.0) \\
+compositional (125) & 15.2 / 17.8 & 16.8 / 22.1 & \textbf{40.8 / 51.1} & \textbf{89.6} (39.2) \\
+inference (36) & 5.6 / 34.7 & 2.8 / 34.1 & \textbf{33.3 / 53.1} & \textbf{83.3} (66.7) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{ادعاهای مقایسه‌ای (تفاضل جفتی GraphRAG منهای Hybrid فاز ۲ با \en{score.py --compare})}
+\begin{itemize}
+\item \textbf{کل dev:} HitAll@10 \textbf{+37.3} [+32.0, +43.0]؛ Recall@10 \textbf{+19.1} [+16.6, +21.8]؛ MRR +1.5 [+0.3, +2.7]؛ nDCG@10 +13.2 [+11.8, +14.7]؛ EM \textbf{+20.3} [+14.3, +26.3]؛ F1 \textbf{+22.6} [+16.9, +28.2]؛ CiteP +14.6 [+10.1, +19.2]؛ CiteR +19.5 [+16.2, +22.8]؛ امتناع −13.3 [−18.0, −9.0]. هیچ‌کدام از بازه‌ها صفر را در بر نمی‌گیرند؛ تفاوت‌ها معنادار آماری‌اند.
+\item \textbf{به تفکیک نوع:} \en{bridge\_comparison} HitAll@10 \textbf{+65.2} [+54.5, +75.8]، EM \textbf{+19.7} [+6.1, +33.3]، Recall@10 \textbf{+34.5} [+30.7, +37.9]؛ \en{compositional} HitAll@10 \textbf{+50.4} [+41.6, +59.2]، EM \textbf{+25.6} [+16.0, +34.4]، Recall@10 \textbf{+25.2} [+20.8, +29.6]؛ \en{inference} HitAll@10 \textbf{+16.7} [+5.6, +30.6]، EM \textbf{+27.8} [+13.9, +44.4]. در \en{comparison} اختلاف EM برابر +8.2 [−1.4, +17.8] است و \textbf{تفاوت معنادار آماری مشاهده نشد}.
+\item \textbf{اثر عمق پیمایش:} افزایش $k$ از ۱ به ۲، HitAll@10 را \textbf{+37.0} [+31.7, +43.0]، Recall@10 را \textbf{+18.8} [+16.2, +21.3] و EM را \textbf{+16.0} [+11.3, +21.0] بهبود داد؛ در \en{bridge\_comparison} جهش HitAll@10 برابر \textbf{+63.6} [+51.5, +74.2] بود؛ زیرا گام دوم از طریق \en{source\_doc\_id} به پاساژهای تاریخ تولد/فوت/ملیت کارگردان‌ها (موجودیت‌های واسط نام‌برده‌نشده در پرسش) می‌رسد.
+\item \textbf{مجموعه hidden:} ۳۰۰ پیش‌بینی معتبر (بدون برچسب؛ ارزیابی با دستیاران درس)؛ ۱۱ پرسش امتناع.
+\end{itemize}
+
+\section{تحلیل خطا (نمونه‌های واقعی خروجی dev سامانه \en{graph})}
+از ۱۳۸ خطای EM: ۷۸ مورد با همهٔ اسناد طلایی در top-10 (خطای خواننده/استدلال)، ۲۶ مورد خطای بازیابی top-10، ۱۳ امتناع و ۲۱ مورد قالب/جزئیات اضافه (مثل \en{Århus, Region Midtjylland, Denmark} به‌جای \en{Århus} یا جمله کامل \en{q0043}).
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.105\textwidth}>{\raggedright\arraybackslash}p{0.125\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}X}
+\toprule
+qid / نوع & پاسخ سامانه & پاسخ مرجع & بازیابی top-10 / ارجاع & علت ریشه‌ای و دسته‌بندی \\
+\midrule
+\textbf{q0138}\\compositional & Wellcome Trust & Henry Wellcome & \en{p00486, p03292, p03291, p03311, p03718, p01535, p03059, p03060, p00487, p02699}؛ ارجاع: \en{p00486} & \textbf{اتصال موجودیت/بازیابی:} \en{linked\_entities=[]}؛ گره Big Picture (magazine) در گراف نبود و لبه \en{founded by} برای Wellcome Trust هم نبود؛ سند طلایی \en{p03715} در top-10 نیامد و مدل ناشر را پاسخ داد. \\
+\textbf{q0123}\\compositional & Conejos, Colorado & Taos & \en{p00677, p01047, p02558, p01480, p02536, p00252, p00932, p00139, p01077, p01819}؛ ارجاع: \en{p00677} & \textbf{عدم تطابق نام مستعار/شکست پیمایش:} گره \en{chipeta} به \en{Chief Ouray} [\en{p00677}] وصل است اما نام گره \en{Ouray (Ute leader)} است؛ گام دوم به \en{place of birth: Taos [p02597]} نرسید و \en{p02597} در top-10 نیامد. \\
+\textbf{q0083}\\inference & Ludwig I of Bavaria & Maria Beatrice of Savoy & \en{p02756, p02755, p00945, p02764, p00245, p01308, p00409, p01162, p02769, p03162}؛ ارجاع: \en{p02755} & \textbf{ادغام هویت در نرمال‌سازی:} حذف پرانتز دو شخص متفاوت («Princess Adelgunde of Bavaria» ۱۸۲۳ و «(1870–1958)») را در یک گره ادغام کرد؛ حقایق هر دو (Ludwig I و Ludwig III) مخلوط شد. هر دو سند طلایی در top-10 هستند. \\
+\textbf{q0013}\\compositional & New York City & Hollywood & \en{p01543, p01542, p01270, p01900, p03182, p03629, p03527, p03694, p00148, p03708}؛ ارجاع: \en{p01270} & \textbf{سه‌گانه نادرست گراف نقره‌ای:} \en{George Gershwin — place of death — New York City [p01270]} اشتباه است؛ متن فقط «moved to Hollywood ... died in 1937» دارد. اسناد طلایی در رتبه‌های ۱ و ۳ بودند. \\
+\textbf{q0029}\\compositional & Rosenhügel Studios in Vienna & Hamburg & \en{p00039, p00038, p02668, p03426, p03877, p01262, p01595, p02712, p02419, p03651}؛ ارجاع: \en{p00039} & \textbf{رابطه نادرست نقره‌ای + مسیر پرنویز:} \en{A Night in Venice (1953 film) — place of birth — Rosenhügel Studios in Vienna [p00039]} (به‌جای place of production) و دو فیلم هم‌نام ۱۹۳۴/۱۹۵۳ و دو مقدار متناقض \en{Hannover}/\en{Hamburg} برای Georg Wildhagen [\en{p01262}] در بافت بودند. \\
+\textbf{q0028}\\bridge\_comparison & Adam \& Paul & Ada Apa Dengan Cinta? & \en{p00085, p02495, p00087, p02043, p00083, p00097, p00084, p02333, p02634, p00088}؛ ارجاع: \en{p00085, p00087} & \textbf{خطای استدلال خواننده:} تاریخ تولد هر دو کارگردان در حقایق بود (Rudy Soedjarwo: 9 Nov 1971 [\en{p02982}]؛ Lenny Abrahamson: 30 Nov 1966 [\en{p02043}]) اما مدل مقایسه «born later» را اشتباه کرد؛ \en{p02982} نیز در top-10 نیست (HitAll@10=0). \\
+\textbf{q0046}\\compositional & پاسخ خالی (abstained=True) & Polish & \en{p03738, p00729, p03739, p00261, p02685, p01767, p02712, p00902, p01598, p01612}؛ ارجاع: [] & \textbf{امتناع نادرست:} هر دو سند طلایی (\en{p03738}، \en{p02685}) بازیابی و در بافت pack شدند؛ \en{p02685} صریحاً «Polish-born American film producer» دارد، اما گراف نقره‌ای \en{place of birth} را برای Phil Goldstone استخراج نکرده بود و مدل محتاطانه امتناع کرد. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{تصمیمات طراحی و محدودیت‌ها}
+\begin{itemize}
+\item \textbf{فهرست محدود ۳۸ رابطه‌ای:} اعتبارسنجی سخت‌گیرانه و دقت دستی ۹۰٪، اما ۲۳۲ آیتم نامعتبر (عمدتاً روابط خارج از فهرست) حذف شد و بخشی از Recall از دست رفت؛ افزودن روابط پرتکرار silver با نگاشت هم‌معنا پیشنهاد می‌شود.
+\item \textbf{فیلتر استنادپذیری:} ۱۳۱ سه‌گانه (۸٫۴٪) را حذف کرد؛ از ورود اشیای ساختگی جلوگیری می‌کند ولی اشتقاق‌های صرفی/هم‌معنا (\en{Austria/Austrian}، \en{Ireland/Irish}) را هم می‌اندازد؛ ریشه‌یابی/مترادف می‌تواند بهتر کند.
+\item \textbf{اتصال موجودیت:} حذف پرانتز شناسه‌های هم‌نام را ادغام می‌کند (\en{q0083}، \en{q0106}) و نبود نام‌های مستعار (\en{Chief Ouray} $\leftrightarrow$ \en{Ouray (Ute leader)}) یا نبود گره (\en{q0138}) پیمایش را قطع می‌کند؛ حفظ qualifier، نام‌های مستعار از عنوان کورپس و disambiguation با embedding/درجه گره راهکار بهبود است.
+\item \textbf{نویز گراف نقره‌ای:} شامل روابط نادرست/ناقص است (\en{q0013}، \en{q0029})؛ سقف‌های ۴۰ همسایه و ۲۰۰ سه‌گانه و گسترش فقط روی روابط موجودیت‌محور از انفجار نویز جلوگیری می‌کند اما ممکن است مسیر درست را حذف کند.
+\item \textbf{بودجه مشترک ۱۸۰۰ توکن:} میانگین مصرف ۱۶۲۷ توکن؛ رقابت میان گزاره‌ها (حداکثر ۶۰۰ توکن) و پاساژها می‌تواند شواهد متنی را محدود کند (۱۳ امتناع، از جمله \en{q0046}).
+\item \textbf{قالب پاسخ و سقف خروجی:} ۲۱ خطا از نوع qualifier اضافه/جمله کامل (\en{q0043}) و ۸ پاساژ ناموفق استخراج به‌دلیل بریده‌شدن JSON در سقف ۱۰۲۴ توکن؛ افزایش سقف خروجی/تکه‌بندی پاساژهای بلند پیشنهاد می‌شود. مجموعه hidden برچسب ندارد و فقط اعتبارسنجی قالب انجام شد.
+\end{itemize}
+
+\section{شفافیت استفاده از ابزارهای هوش مصنوعی}
+کدهای فاز ۳ (\en{src/kg.py}، \en{src/extract\_triples.py}، \en{src/evaluate\_extraction.py}، تغییرات \en{src/run.py} و \en{src/rrf.py}، پرامپت‌ها، تست‌های \en{tests/test\_core\_p3.py} و نوتبوک \en{kaggle\_notebook\_p3.py}) با کمک دستیار کدنویسی مبتنی بر LLM (\en{OpenCode} با مدل \en{DeepSeek V4.1 Flash}) پیاده‌سازی و بازبینی شدند. تمام اجراهای LLM و ارزیابی‌ها روی Kaggle (T4 x2، vLLM) انجام و با \en{score.py} و اسکریپت ارزیابی خودمان بررسی شد؛ آزمون‌های واحد CPU بدون مدل اجرا شدند. تصمیمات نهایی، بازبینی خروجی‌ها و مسئولیت گزارش بر عهدهٔ دانشجو است.
+\end{document}

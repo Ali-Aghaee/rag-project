@@ -125,3 +125,16 @@ python score.py runs/dev/graph/predictions.jsonl --pack $PACK --split dev \
 python src/run.py --system graph --split hidden --pack $PACK --config configs/kg.yaml
 python score.py runs/hidden/graph/predictions.jsonl --pack $PACK --split hidden --validate-only
 ```
+
+### Phase 3 results (dev, 300 questions)
+
+Full report with 95% bootstrap CIs and error analysis: [`P3_report.md`](P3_report.md) (PDF in the submission archive).
+
+| System | Recall@10 | HitAll@10 | EM | F1 | CiteP | CiteR | Abstained |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Phase 2 Hybrid | 75.8 | 49.3 | 33.7 | 38.2 | 77.7 | 45.4 | 17.7 |
+| GraphRAG k=1 | 76.1 | 49.7 | 38.0 | 44.1 | 84.3 | 53.1 | 11.3 |
+| **GraphRAG k=2** | **94.8** | **86.7** | **54.0** | **60.8** | **92.3** | **64.9** | **4.3** |
+
+Paired difference (GraphRAG − Phase 2 Hybrid): HitAll@10 **+37.3** [+32.0, +43.0], EM **+20.3** [+14.3, +26.3], F1 **+22.6** [+16.9, +28.2].
+Extraction on 200 passages: 1,434 triples after groundedness filter (131/1,565 removed), Strict Recall 65.5%, Entity-Pair Recall 70.7%, gold-doc coverage 95.1%, manual precision 27/30 (90%).
