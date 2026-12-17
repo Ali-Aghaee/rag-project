@@ -89,3 +89,39 @@ Full tables with 95% bootstrap CIs are in [`P2_report.md`](P2_report.md).
 - Abstention lowers EM on `compositional` and `inference` questions, where evidence is often only implicit.
 
 **Limitations:** single-step retrieval (no reranker or iterative retrieval); keyword-based abstention detection; one greedy run per system.
+
+---
+
+## Phase 3 — Knowledge Graph & GraphRAG
+
+Adds knowledge-triple extraction from the 200 subset passages and a GraphRAG system over the course silver graph (`silver_kg.jsonl`):
+
+| File | Purpose |
+| --- | --- |
+| `src/kg.py` | KG loading, entity-linking normalization, k-hop traversal with provenance, verbalization, shared-budget context packing |
+| `src/extract_triples.py` | LLM JSON triple extraction with validation, retries and groundedness filter |
+| `src/evaluate_extraction.py` | Strict/Entity-Pair recall vs dev `evidence_triples`, gold-passage coverage, precision review sample |
+| `configs/kg.yaml` | Phase 3 model, retrieval, graph and extraction settings |
+| `prompts/triple_extraction.txt`, `prompts/graph_attributed.txt` | Extraction and GraphRAG prompts |
+| `tests/test_core_p3.py` | CPU-only unit tests for Phase 3 core mechanisms |
+| `kaggle_notebook_p3.py` / `.ipynb` | Kaggle execution notebook (T4 x2, Internet On) |
+
+New runner systems (`--config configs/kg.yaml`):
+- `graph`: GraphRAG (entity linking + 2-hop traversal + verbalization, RRF-fused with Phase 2 dense+BM25; graph facts and passages share the 1800-token budget).
+- `graph_k1`: 1-hop traversal ablation.
+- `graph_only`: graph-only retrieval ablation.
+
+Usage (on Kaggle, with `course_pack_v1` attached):
+
+```bash
+python tests/test_core_p3.py
+python src/extract_triples.py --pack $PACK --config configs/kg.yaml --out runs/extraction
+python src/evaluate_extraction.py --pack $PACK --triples runs/extraction/kg_triples.jsonl \
+    --stats runs/extraction/extraction_stats.json --silver-kg silver_kg.jsonl \
+    --out runs/extraction/eval_report.json
+python src/run.py --system graph --split dev --pack $PACK --config configs/kg.yaml
+python score.py runs/dev/graph/predictions.jsonl --pack $PACK --split dev \
+    --compare phase2_hybrid_dev_predictions.jsonl
+python src/run.py --system graph --split hidden --pack $PACK --config configs/kg.yaml
+python score.py runs/hidden/graph/predictions.jsonl --pack $PACK --split hidden --validate-only
+```
